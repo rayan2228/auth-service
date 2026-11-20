@@ -4,11 +4,10 @@ import type { JwtPayload } from 'jsonwebtoken';
 import { UserService } from '../services/UserService.js';
 import type { AuthRequest, RegisterUserRequest } from '../types/index.js';
 import { loginSchema, registerSchema } from '../validators/auth.js';
-
-import { AppDataSource } from '../data-source.js';
-import { RefreshToken } from '../entities/RefreshToken.js';
 import type { TokenService } from '../services/TokenService.js';
+import { Config } from './../config/index.js';
 import { CredentialService } from './../services/credentialService.js';
+import type { User } from '../entities/User.js';
 
 export class AuthController {
     constructor(
@@ -16,7 +15,33 @@ export class AuthController {
         private tokenService: TokenService,
         private credentialService: CredentialService,
     ) {}
+    private async issueTokens(res: Response, user: User) {
+        const payload: JwtPayload = { sub: String(user.id), role: user.role };
+        const accessToken = this.tokenService.generateAccessToken(payload);
+        const { id } = await this.tokenService.persistRefreshToken(user);
+        const refreshToken = this.tokenService.generateRefreshToken({
+            ...payload,
+            id,
+        });
 
+        const cookieOptions: {
+            domain: string;
+            sameSite: 'none' | 'lax' | 'strict';
+            httpOnly: boolean;
+        } = {
+            domain: 'localhost',
+            sameSite: 'strict',
+            httpOnly: true,
+        };
+        res.cookie('accessToken', accessToken, {
+            ...cookieOptions,
+            maxAge: 1000 * 60 * 60,
+        });
+        res.cookie('refreshToken', refreshToken, {
+            ...cookieOptions,
+            maxAge: Config.MS_IN_YEAR,
+        });
+    }
     async register(
         req: RegisterUserRequest,
         res: Response,
@@ -46,39 +71,7 @@ export class AuthController {
             password,
         });
 
-        const payload: JwtPayload = {
-            sub: String(user.id),
-            role: user.role,
-        };
-
-        const accessToken = this.tokenService.generateAccessToken(payload);
-
-        const MS_IN_YEAR = 1000 * 60 * 60 * 24 * 365;
-        const refreshTokenRepo = AppDataSource.getRepository(RefreshToken);
-        const newRefreshToken = await refreshTokenRepo.save({
-            user: user,
-            expiresAt: new Date(Date.now() + MS_IN_YEAR),
-        });
-
-        const refreshToken = this.tokenService.generateRefreshToken({
-            ...payload,
-            id: newRefreshToken.id,
-        });
-
-        res.cookie('accessToken', accessToken, {
-            domain: 'localhost',
-            sameSite: 'strict',
-            httpOnly: true,
-            maxAge: 1000 * 60 * 60,
-        });
-
-        res.cookie('refreshToken', refreshToken, {
-            domain: 'localhost',
-            sameSite: 'strict',
-            httpOnly: true,
-            maxAge: MS_IN_YEAR,
-        });
-
+        await this.issueTokens(res, user);
         return res.status(201).json({
             message: 'User registered successfully.',
             id: user.id,
@@ -125,50 +118,30 @@ export class AuthController {
             next(error);
             return;
         }
-        const payload: JwtPayload = {
-            sub: String(user.id),
-            role: user.role,
-        };
 
-        const accessToken = this.tokenService.generateAccessToken(payload);
-
-        const MS_IN_YEAR = 1000 * 60 * 60 * 24 * 365;
-        const refreshTokenRepo = AppDataSource.getRepository(RefreshToken);
-        const newRefreshToken = await refreshTokenRepo.save({
-            user: user,
-            expiresAt: new Date(Date.now() + MS_IN_YEAR),
-        });
-
-        const refreshToken = this.tokenService.generateRefreshToken({
-            ...payload,
-            id: newRefreshToken.id,
-        });
-
-        res.cookie('accessToken', accessToken, {
-            domain: 'localhost',
-            sameSite: 'strict',
-            httpOnly: true,
-            maxAge: 1000 * 60 * 60,
-        });
-
-        res.cookie('refreshToken', refreshToken, {
-            domain: 'localhost',
-            sameSite: 'strict',
-            httpOnly: true,
-            maxAge: MS_IN_YEAR,
-        });
+        await this.issueTokens(res, user);
 
         return res.status(200).json({
             message: 'User logged successfully.',
             id: user.id,
         });
     }
-    async me(req: AuthRequest, res: Response, next: NextFunction) {
-        try {
-            const user = await this.userService.findById(Number(req.auth.sub));
-            return res.json({ ...user, password: undefined });
-        } catch (err) {
-            return next(err);
+    async me(req: AuthRequest, res: Response) {
+        const user = await this.userService.findById(Number(req.auth.sub));
+        return res.json({ ...user, password: undefined });
+    }
+
+    async refresh(req: AuthRequest, res: Response, next: NextFunction) {
+        const user = await this.userService.findById(Number(req.auth.sub));
+        if (!user) {
+            const error = createHttpError(400, 'user not found');
+            next(error);
+            return;
         }
+
+        await this.tokenService.deleteRefreshToken(Number(req.auth.id));
+        await this.issueTokens(res, user);
+
+        res.json({ id: user.id });
     }
 }

@@ -14,7 +14,13 @@ interface AuthRequest extends Request {
     auth: {
         sub: string;
         role: string;
+        id?: string;
     };
 }
 
-export type { AuthRequest, RegisterUserRequest, UserData };
+type AuthCookie = {
+    accessToken: string;
+    refreshToken: string;
+};
+
+export type { AuthCookie, AuthRequest, RegisterUserRequest, UserData };

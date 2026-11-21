@@ -1,13 +1,17 @@
-import type { NextFunction, Request, Response } from 'express';
+import type { NextFunction, Response } from 'express';
 import createHttpError from 'http-errors';
 import type { JwtPayload } from 'jsonwebtoken';
-import { UserService } from '../services/UserService.js';
-import type { AuthRequest, RegisterUserRequest } from '../types/index.js';
-import { loginSchema, registerSchema } from '../validators/auth.js';
+import type { User } from '../entities/User.js';
 import type { TokenService } from '../services/TokenService.js';
+import { UserService } from '../services/UserService.js';
+import type {
+    AuthRequest,
+    CookieOptions,
+    LoginUserRequest,
+    RegisterUserRequest,
+} from '../types/index.js';
 import { Config } from './../config/index.js';
 import { CredentialService } from './../services/credentialService.js';
-import type { User } from '../entities/User.js';
 
 export class AuthController {
     constructor(
@@ -15,102 +19,58 @@ export class AuthController {
         private tokenService: TokenService,
         private credentialService: CredentialService,
     ) {}
-    private async issueTokens(res: Response, user: User) {
+    private cookieOptions: CookieOptions = {
+        domain: Config.DOMAIN,
+        sameSite: 'strict',
+        httpOnly: true,
+        secure: Config.NODE_ENV === 'production',
+    };
+    private async issueTokens(res: Response, user: User, oldTokenId?: number) {
         const payload: JwtPayload = { sub: String(user.id), role: user.role };
         const accessToken = this.tokenService.generateAccessToken(payload);
-        const { id } = await this.tokenService.persistRefreshToken(user);
+        const { id } = await this.tokenService.persistRefreshToken(
+            user,
+            oldTokenId,
+        );
         const refreshToken = this.tokenService.generateRefreshToken({
             ...payload,
             id,
         });
 
-        const cookieOptions: {
-            domain: string;
-            sameSite: 'none' | 'lax' | 'strict';
-            httpOnly: boolean;
-        } = {
-            domain: 'localhost',
-            sameSite: 'strict',
-            httpOnly: true,
-        };
         res.cookie('accessToken', accessToken, {
-            ...cookieOptions,
-            maxAge: 1000 * 60 * 60,
+            ...this.cookieOptions,
+            maxAge: Config.accessTokenExpire,
         });
         res.cookie('refreshToken', refreshToken, {
-            ...cookieOptions,
-            maxAge: Config.MS_IN_YEAR,
+            ...this.cookieOptions,
+            maxAge: Config.refreshTokenExpire,
         });
     }
-    async register(
-        req: RegisterUserRequest,
-        res: Response,
-        next: NextFunction,
-    ) {
-        const validationResult = registerSchema.safeParse(req.body);
-
-        if (!validationResult.success) {
-            const errors = validationResult.error.issues.map((issue) => ({
-                field: issue.path.join('.'),
-                message: issue.message,
-            }));
-
-            return next(
-                createHttpError(400, 'Validation failed', {
-                    errors,
-                }),
-            );
-        }
-
-        const { firstName, lastName, email, password } = validationResult.data;
-
+    async register(req: RegisterUserRequest, res: Response) {
+        const { firstName, lastName, email, password } = req.body;
         const user = await this.userService.create({
             firstName,
             lastName,
             email,
             password,
         });
-
         await this.issueTokens(res, user);
         return res.status(201).json({
             message: 'User registered successfully.',
             id: user.id,
         });
     }
-    async login(req: Request, res: Response, next: NextFunction) {
-        const validationResult = loginSchema.safeParse(req.body);
-
-        if (!validationResult.success) {
-            const errors = validationResult.error.issues.map((issue) => ({
-                field: issue.path.join('.'),
-                message: issue.message,
-            }));
-
-            return next(
-                createHttpError(400, 'Validation failed', {
-                    errors,
-                }),
-            );
-        }
-
-        const { email, password } = validationResult.data;
+    async login(req: LoginUserRequest, res: Response, next: NextFunction) {
+        const { email, password } = req.body;
 
         const user = await this.userService.findByEmail(email);
-        if (!user) {
-            const error = createHttpError(
-                401,
-                'Email or password does not match',
-            );
-            next(error);
-            return;
-        }
-
-        const isPasswordMatch = await this.credentialService.comparePassword(
-            password,
-            user.password,
-        );
-
-        if (!isPasswordMatch) {
+        if (
+            !user ||
+            !(await this.credentialService.comparePassword(
+                password,
+                user.password,
+            ))
+        ) {
             const error = createHttpError(
                 401,
                 'Email or password does not match',
@@ -126,22 +86,26 @@ export class AuthController {
             id: user.id,
         });
     }
-    async me(req: AuthRequest, res: Response) {
+    async me(req: AuthRequest, res: Response, next: NextFunction) {
         const user = await this.userService.findById(Number(req.auth.sub));
-        return res.json({ ...user, password: undefined });
+        if (!user) {
+            const error = createHttpError(404, 'user not found');
+            next(error);
+            return;
+        }
+        // eslint-disable-next-line @typescript-eslint/no-unused-vars
+        const { password, ...newUser } = user;
+        return res.json({ user: newUser });
     }
 
     async refresh(req: AuthRequest, res: Response, next: NextFunction) {
         const user = await this.userService.findById(Number(req.auth.sub));
         if (!user) {
-            const error = createHttpError(400, 'user not found');
+            const error = createHttpError(401, 'Invalid Token');
             next(error);
             return;
         }
-
-        await this.tokenService.deleteRefreshToken(Number(req.auth.id));
-        await this.issueTokens(res, user);
-
+        await this.issueTokens(res, user, Number(req.auth.id));
         res.json({ id: user.id });
     }
 }

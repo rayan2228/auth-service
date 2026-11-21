@@ -22,13 +22,20 @@ export class UserService {
             password,
             saltRound,
         );
-        const createdUser = await this.userRepository.save({
-            firstName,
-            lastName,
-            email,
-            password: hashPassword,
-        });
-        return createdUser;
+        try {
+            const createdUser = await this.userRepository.save({
+                firstName,
+                lastName,
+                email,
+                password: hashPassword,
+            });
+            return createdUser;
+        } catch (error) {
+            if ((error as { code?: string }).code === '23505') {
+                throw createHttpError(400, 'Email is already exists');
+            }
+            throw error;
+        }
     }
     async findByEmail(email: string) {
         const user = await this.userRepository.findOne({

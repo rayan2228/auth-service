@@ -17,5 +17,7 @@ export const Config = Object.freeze({
     DB_PASSWORD: requiredEnv('DB_PASSWORD'),
     DB_NAME: requiredEnv('DB_NAME'),
     JWKS_URI: requiredEnv('JWKS_URI'),
-    MS_IN_YEAR: 1000 * 60 * 60 * 24 * 365,
+    refreshTokenExpire: 1000 * 60 * 60 * 24 * 365,
+    accessTokenExpire: 1000 * 60 * 60 * 24,
+    DOMAIN: requiredEnv('DOMAIN'),
 });

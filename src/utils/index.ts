@@ -19,17 +19,16 @@ const truncateTables = async (connection: DataSource) => {
 };
 
 const isJwt = (token: string | undefined): boolean => {
-    if (!token) {
-        return false;
-    }
+    if (!token) return false;
     const parts = token.split('.');
-    if (parts.length !== 3) {
+    if (parts.length !== 3) return false;
+    try {
+        parts.slice(0, 2).forEach((part) => {
+            JSON.parse(Buffer.from(part, 'base64url').toString('utf-8'));
+        });
+        return true;
+    } catch {
         return false;
     }
-    parts.forEach((part) => {
-        Buffer.from(part, 'base64').toString('utf-8');
-    });
-    return true;
 };
-
 export { truncateTables, requiredEnv, isJwt };

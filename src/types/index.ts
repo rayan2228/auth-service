@@ -10,6 +10,9 @@ interface UserData {
 interface RegisterUserRequest extends Request {
     body: UserData;
 }
+interface LoginUserRequest extends Request {
+    body: Omit<UserData, 'firstName' | 'lastName'>;
+}
 interface AuthRequest extends Request {
     auth: {
         sub: string;
@@ -22,5 +25,17 @@ type AuthCookie = {
     accessToken: string;
     refreshToken: string;
 };
-
-export type { AuthCookie, AuthRequest, RegisterUserRequest, UserData };
+type CookieOptions = {
+    domain: string;
+    sameSite: 'none' | 'lax' | 'strict';
+    httpOnly: boolean;
+    secure: boolean;
+};
+export type {
+    AuthCookie,
+    AuthRequest,
+    CookieOptions,
+    LoginUserRequest,
+    RegisterUserRequest,
+    UserData,
+};

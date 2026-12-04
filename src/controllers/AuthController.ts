@@ -108,4 +108,10 @@ export class AuthController {
         await this.issueTokens(res, user, Number(req.auth.id));
         res.json({ id: user.id });
     }
+    async logout(req: AuthRequest, res: Response) {
+        await this.tokenService.deleteRefreshToken(Number(req.auth.id));
+        res.clearCookie('accessToken');
+        res.clearCookie('refreshToken');
+        res.json({});
+    }
 }

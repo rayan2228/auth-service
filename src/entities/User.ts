@@ -2,12 +2,14 @@ import {
     Column,
     CreateDateColumn,
     Entity,
+    ManyToOne,
     PrimaryGeneratedColumn,
     UpdateDateColumn,
 } from 'typeorm';
 import { Roles } from '../constants/index.js';
+import { Tenant } from './Tenants.js';
 
-@Entity()
+@Entity({ name: 'users' })
 export class User {
     @PrimaryGeneratedColumn('increment', { type: 'int' })
     id: number;
@@ -25,6 +27,8 @@ export class User {
         default: Roles.CUSTOMER,
     })
     role: Roles;
+
+    @ManyToOne(() => Tenant)
     @CreateDateColumn({
         type: 'timestamp',
         default: () => 'CURRENT_TIMESTAMP(6)',

@@ -19,7 +19,7 @@
         "lint:fix": "npx eslint . --fix",
         "prepare": "husky",
         "start": "ts-node src/index.ts",
-        "migration:generate": "cross-env NODE_ENV=dev typeorm-ts-node-esm migration:generate -d src/data-source.ts src/migrations/migration",
+        "migration:generate": "cross-env NODE_ENV=dev typeorm-ts-node-esm migration:generate -d src/data-source.ts ",
         "migration:run": "cross-env NODE_ENV=dev typeorm-ts-node-esm migration:run -d src/data-source.ts"
     },
     "keywords": [],

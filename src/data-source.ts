@@ -1,7 +1,5 @@
 import 'reflect-metadata';
 import { DataSource } from 'typeorm';
-import { User } from './entities/User.js';
-import { RefreshToken } from './entities/RefreshToken.js';
 import { Config } from './config/index.js';
 
 export const AppDataSource = new DataSource({
@@ -14,7 +12,7 @@ export const AppDataSource = new DataSource({
     // Config.NODE_ENV === 'dev' || Config.NODE_ENV === 'test'
     synchronize: false,
     logging: false,
-    entities: [User, RefreshToken],
+    entities: [import.meta.dirname + '/entities/**/*{.js,.ts}'],
     migrations: [import.meta.dirname + '/migrations/**/*{.js,.ts}'],
     subscribers: [],
 });

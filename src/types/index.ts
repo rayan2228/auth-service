@@ -1,4 +1,5 @@
 import type { Request } from 'express';
+import type { Roles } from '../constants/index.js';
 
 interface UserData {
     firstName: string;
@@ -16,7 +17,7 @@ interface LoginUserRequest extends Request {
 interface AuthRequest extends Request {
     auth: {
         sub: string;
-        role: string;
+        role: Roles;
         id?: string;
     };
 }
@@ -31,10 +32,20 @@ type CookieOptions = {
     httpOnly: boolean;
     secure: boolean;
 };
+
+interface ITenant {
+    name: string;
+    address: string;
+}
+interface CreateTenantRequest extends Request {
+    body: ITenant;
+}
 export type {
     AuthCookie,
     AuthRequest,
     CookieOptions,
+    CreateTenantRequest,
+    ITenant,
     LoginUserRequest,
     RegisterUserRequest,
     UserData,

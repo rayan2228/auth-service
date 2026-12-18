@@ -29,6 +29,8 @@ export class User {
     role: Roles;
 
     @ManyToOne(() => Tenant)
+    tenant: Tenant;
+
     @CreateDateColumn({
         type: 'timestamp',
         default: () => 'CURRENT_TIMESTAMP(6)',

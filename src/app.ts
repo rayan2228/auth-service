@@ -1,10 +1,11 @@
+import cookieParser from 'cookie-parser';
 import e from 'express';
-import path from 'node:path';
 import createHttpError from 'http-errors';
+import path from 'node:path';
 import 'reflect-metadata';
 import { errorHandler } from './middlewares/globalErrorHandler.js';
 import authRouter from './routes/auth.js';
-import cookieParser from 'cookie-parser';
+import tenantRouter from './routes/tenant.js';
 const app = e();
 app.use(e.json());
 app.use(
@@ -17,6 +18,7 @@ app.get('/', (req, res, next) => {
 });
 
 app.use('/auth', authRouter);
+app.use('/tenant', tenantRouter);
 
 app.use(errorHandler);
 

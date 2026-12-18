@@ -6,6 +6,7 @@ import 'reflect-metadata';
 import { errorHandler } from './middlewares/globalErrorHandler.js';
 import authRouter from './routes/auth.js';
 import tenantRouter from './routes/tenant.js';
+import userRouter from './routes/user.js';
 const app = e();
 app.use(e.json());
 app.use(
@@ -18,7 +19,8 @@ app.get('/', (req, res, next) => {
 });
 
 app.use('/auth', authRouter);
-app.use('/tenant', tenantRouter);
+app.use('/tenants', tenantRouter);
+app.use('/users', userRouter);
 
 app.use(errorHandler);
 

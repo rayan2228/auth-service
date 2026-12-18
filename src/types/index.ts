@@ -6,6 +6,8 @@ interface UserData {
     lastName: string;
     email: string;
     password: string;
+    role: Roles;
+    tenantId?: number;
 }
 
 interface RegisterUserRequest extends Request {
@@ -40,13 +42,24 @@ interface ITenant {
 interface CreateTenantRequest extends Request {
     body: ITenant;
 }
+interface CreateUserRequest extends Request {
+    body: UserData;
+}
+interface UserQueryParams {
+    perPage: number;
+    currentPage: number;
+    q: string;
+    role: string;
+}
 export type {
     AuthCookie,
     AuthRequest,
     CookieOptions,
     CreateTenantRequest,
+    CreateUserRequest,
     ITenant,
     LoginUserRequest,
     RegisterUserRequest,
     UserData,
+    UserQueryParams,
 };

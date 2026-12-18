@@ -1,8 +1,8 @@
 import createHttpError from 'http-errors';
-import type { Repository } from 'typeorm';
+import { Brackets, type Repository } from 'typeorm';
 import { saltRound } from '../constants/index.js';
 import { User } from '../entities/User.js';
-import type { UserData } from '../types/index.js';
+import type { UserData, UserQueryParams } from '../types/index.js';
 import { CredentialService } from './credentialService.js';
 
 export class UserService {
@@ -11,7 +11,14 @@ export class UserService {
         private credentialService: CredentialService,
     ) {}
 
-    async create({ firstName, lastName, email, password }: UserData) {
+    async create({
+        firstName,
+        lastName,
+        email,
+        password,
+        role,
+        tenantId,
+    }: UserData) {
         const user = await this.userRepository.findOne({ where: { email } });
 
         if (user) {
@@ -28,6 +35,8 @@ export class UserService {
                 lastName,
                 email,
                 password: hashPassword,
+                role,
+                tenantId,
             });
             return createdUser;
         } catch (error) {
@@ -52,5 +61,33 @@ export class UserService {
             },
         });
         return user;
+    }
+
+    async getAll(validateQuery: UserQueryParams) {
+        const queryBuilder = this.userRepository.createQueryBuilder('user');
+        if (validateQuery.q) {
+            const searchTerm = `%${validateQuery.q}%`;
+            queryBuilder.where(
+                new Brackets((qb) => {
+                    qb.where(
+                        "CONCAT(user.firstName,' ',user.lastName) ILike :q",
+                        { q: searchTerm },
+                    ).orWhere('user.email ILike :q', { q: searchTerm });
+                }),
+            );
+        }
+        if (validateQuery.role) {
+            queryBuilder.andWhere('user.role = :role', {
+                role: validateQuery.role,
+            });
+        }
+
+        const result = await queryBuilder
+            .leftJoinAndSelect('user.tenant', 'tenant')
+            .skip((validateQuery.currentPage - 1) * validateQuery.perPage)
+            .take(validateQuery.perPage)
+            .orderBy('user.id', 'DESC')
+            .getManyAndCount();
+        return result;
     }
 }

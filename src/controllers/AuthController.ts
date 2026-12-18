@@ -12,6 +12,7 @@ import type {
 } from '../types/index.js';
 import { Config } from './../config/index.js';
 import { CredentialService } from './../services/credentialService.js';
+import { Roles } from '../constants/index.js';
 
 export class AuthController {
     constructor(
@@ -53,6 +54,7 @@ export class AuthController {
             lastName,
             email,
             password,
+            role: Roles.CUSTOMER,
         });
         await this.issueTokens(res, user);
         return res.status(201).json({
